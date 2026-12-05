@@ -24,16 +24,16 @@ Copyright © 2026 Markus Mayer
 
 Triple licensed under your choice of either of:
 
-- European Union Public Licence, Version 1.2, ([LICENSE-EUPL](LICENSE-EUPL)
+- European Union Public Licence, Version 1.2, ([LICENSE-EUPL](https://github.com/sunsided/lis2mdl/blob/main/lis2mdl-registers/LICENSE-EUPL)
   or https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12)
-- Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+- Apache License, Version 2.0, ([LICENSE-APACHE](https://github.com/sunsided/lis2mdl/blob/main/lis2mdl-registers/LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
+- MIT license ([LICENSE-MIT](https://github.com/sunsided/lis2mdl/blob/main/lis2mdl-registers/LICENSE-MIT) or http://opensource.org/licenses/MIT)
 
 [crates-image]: https://img.shields.io/crates/v/lis2mdl-registers
 [crates-link]: https://crates.io/crates/lis2mdl-registers
 [docs-image]: https://docs.rs/lis2mdl-registers/badge.svg
 [docs-link]: https://docs.rs/lis2mdl-registers/
-[build-image]: https://github.com/sunsided/lis2mdl/workflows/Rust/badge.svg
+[build-image]: https://github.com/sunsided/lis2mdl/actions/workflows/ci.yml/badge.svg
 [build-link]: https://github.com/sunsided/lis2mdl/actions
 [codecov-image]: https://codecov.io/gh/sunsided/lis2mdl/graph/badge.svg
 [codecov-link]: https://codecov.io/gh/sunsided/lis2mdl

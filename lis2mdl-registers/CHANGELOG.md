@@ -5,6 +5,20 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- [**breaking**] The byte registers (`OffsetXL`, `OffsetXH`, ..., `TempOutH`) are plain
+  newtypes instead of `bitfield-struct` types. `new`, `value`, `with_value` (read-write
+  registers only), `set_value`, `into_bits`, `from_bits` and the `u8` conversions remain. The
+  `Debug` output differs, and `with_value_checked` and `set_value_checked` are gone, because
+  every `u8` fits.
+- Hardened the code to the shared lint profile (pedantic clippy plus the safety-critical
+  restriction lints). `# Errors` sections and `#[must_use]` attributes are added to the public
+  functions. The behavior does not change.
+- [**breaking**] Updated to `hardware-registers` 0.5. `REGISTER_ADDRESS` and `Backing` now come
+  from `hardware_registers::Register` instead of `I2CRegister` / `SPIRegister`, so
+  `I2CRegister::REGISTER_ADDRESS` and `SPIRegister::REGISTER_ADDRESS` paths no longer resolve.
+
 ## [0.2.2] - 2026-11-15
 
 [0.2.2]: https://github.com/sunsided/lis2mdl/releases/tag/v0.2.2

@@ -1,0 +1,18 @@
+# https://github.com/crate-ci/typos/blob/master/docs/reference.md
+[files]
+extend-exclude = [
+  "*.lock",
+  "LICENSES/**",
+  "LICENSE-*",
+]
+
+[default.extend-words]
+# Project-specific words typos flags wrongly, e.g. `ser = "ser"`. Keep each entry justified.
+# North-east-down frame (`NorthEastDown`, `ned`).
+ned = "ned"
+# Register names from the LIS2MDL register map: INT_THS_L_REG, INT_THS_H_REG.
+ths = "ths"
+# `StatusReg::yor`: the Y-axis overrun flag `YOR` of STATUS_REG.
+yor = "yor"
+
+[default.extend-identifiers]

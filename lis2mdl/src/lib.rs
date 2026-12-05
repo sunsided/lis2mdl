@@ -95,12 +95,19 @@
 // Enables the `doc_cfg` feature when the `docsrs` configuration attribute is defined.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+/// Doctests for the code examples in README.md (not part of the API).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme_doctests {}
+
 #[cfg(feature = "async")]
 #[cfg_attr(docsrs, doc(cfg(feature = "async")))]
 pub mod asynch;
 mod interface;
 mod measurement;
 mod self_test;
+#[cfg(kani)]
+mod verification;
 
 #[cfg(feature = "async")]
 pub use interface::AsyncInterface;
@@ -180,6 +187,7 @@ pub(crate) fn track_byte_order(swapped: Option<bool>, address: u8, bits: u8) -> 
 /// LIS2MDL driver.
 #[derive(Debug)]
 pub struct Lis2mdl<IFACE> {
+    /// The bus interface.
     iface: IFACE,
     /// The `BLE` bit, if known.
     swapped: Option<bool>,
@@ -238,11 +246,19 @@ where
     IFACE: Interface,
 {
     /// Reads the `WHO_AM_I` register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn who_am_i(&mut self) -> Result<u8, IFACE::Error> {
         Ok(self.read_register::<WhoAmI>()?.ident())
     }
 
     /// Checks whether `WHO_AM_I` matches [`LIS2MDL_WHO_AM_I`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn identify(&mut self) -> Result<bool, IFACE::Error> {
         Ok(self.who_am_i()? == LIS2MDL_WHO_AM_I)
     }
@@ -250,59 +266,103 @@ where
     /// Starts continuous measurement at the specified output data rate.
     ///
     /// Also enables temperature compensation. Keeps the power mode (`LP`).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn start_continuous(&mut self, odr: OutputDataRate) -> Result<(), IFACE::Error> {
         self.modify_register(|r| configure_mode(r, Mode::Continuous, odr))
     }
 
     /// Triggers a single measurement. The device returns to idle mode afterwards.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn trigger_single(&mut self) -> Result<(), IFACE::Error> {
         self.modify_register(|r: CfgRegA| configure_mode(r, Mode::Single, r.odr()))
     }
 
     /// Stops measuring and enters idle mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn stop(&mut self) -> Result<(), IFACE::Error> {
         self.modify_register(|r: CfgRegA| configure_mode(r, Mode::Idle, r.odr()))
     }
 
     /// Selects low-power mode (`true`) or high-resolution mode (`false`).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn set_low_power(&mut self, enabled: bool) -> Result<(), IFACE::Error> {
         self.modify_register(|r: CfgRegA| r.with_lp(enabled))
     }
 
     /// Enables the digital low-pass filter: the bandwidth drops from ODR/2 to ODR/4.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn set_low_pass_filter(&mut self, enabled: bool) -> Result<(), IFACE::Error> {
         self.modify_register(|r: CfgRegB| r.with_lpf(enabled))
     }
 
     /// Enables offset cancellation in continuous mode, and in single mode as well.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn set_offset_cancellation(&mut self, enabled: bool) -> Result<(), IFACE::Error> {
         self.modify_register(|r: CfgRegB| r.with_off_canc(enabled).with_off_canc_one_shot(enabled))
     }
 
     /// Enables block data update, which prevents reading the low and high bytes of
     /// different samples.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn set_block_data_update(&mut self, enabled: bool) -> Result<(), IFACE::Error> {
         self.modify_register(|r: CfgRegC| r.with_bdu(enabled))
     }
 
     /// Resets the configuration and user registers (including the hard-iron offset)
     /// to their defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn soft_reset(&mut self) -> Result<(), IFACE::Error> {
         self.write_register(CfgRegA::new().with_soft_rst(true))
     }
 
     /// Reloads the factory calibration from non-volatile memory. Keeps the configuration
     /// otherwise. Wait [`TURN_ON_TIME_MS`] afterwards.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn reboot(&mut self) -> Result<(), IFACE::Error> {
         self.modify_register(|r: CfgRegA| r.with_reboot(true))
     }
 
     /// Reads the status register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn status(&mut self) -> Result<StatusReg, IFACE::Error> {
         self.read_register()
     }
 
     /// Whether a new X, Y and Z sample is available.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn data_ready(&mut self) -> Result<bool, IFACE::Error> {
         Ok(self.status()?.zyxda())
     }
@@ -310,26 +370,42 @@ where
     /// Reads the X, Y and Z outputs in a single burst.
     ///
     /// The values are hard-iron corrected by the device (see [`Self::set_hard_iron_offset`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn read_magnetic_field(&mut self) -> Result<MagneticField, IFACE::Error> {
         let swapped = self.byte_order()?;
         let bytes = self.read_bytes(RegisterAddress::OUTX_L_REG)?;
-        Ok(MagneticField::from_output(&bytes, swapped))
+        Ok(MagneticField::from_output(bytes, swapped))
     }
 
     /// Reads the die temperature.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn read_temperature(&mut self) -> Result<Temperature, IFACE::Error> {
         let swapped = self.byte_order()?;
         let bytes = self.read_bytes(RegisterAddress::TEMP_OUT_L_REG)?;
-        Ok(Temperature::from_output(&bytes, swapped))
+        Ok(Temperature::from_output(bytes, swapped))
     }
 
     /// Reads the hard-iron offset registers.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn hard_iron_offset(&mut self) -> Result<MagneticField, IFACE::Error> {
         let bytes = self.read_bytes(RegisterAddress::OFFSET_X_REG_L)?;
         Ok(MagneticField::from_le_bytes(&bytes))
     }
 
     /// Writes the hard-iron offset registers. The device subtracts the offset from each sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn set_hard_iron_offset(&mut self, offset: MagneticField) -> Result<(), IFACE::Error> {
         self.iface.write(
             RegisterAddress::OFFSET_X_REG_L.addr(),
@@ -338,6 +414,10 @@ where
     }
 
     /// Reads the interrupt threshold (unsigned, 1.5 mG per LSB, applied to all axes).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn interrupt_threshold(&mut self) -> Result<u16, IFACE::Error> {
         let bytes = self.read_bytes(RegisterAddress::INT_THS_L_REG)?;
         Ok(u16::from_le_bytes(bytes))
@@ -347,6 +427,10 @@ where
     ///
     /// Configure the interrupt with [`IntCtrlReg`](registers::IntCtrlReg) and route it to
     /// the pin with [`CfgRegC::int_on_pin`](registers::CfgRegC).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn set_interrupt_threshold(&mut self, threshold: u16) -> Result<(), IFACE::Error> {
         self.iface.write(
             RegisterAddress::INT_THS_L_REG.addr(),
@@ -355,6 +439,10 @@ where
     }
 
     /// Reads the interrupt source. Resets a latched interrupt.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn interrupt_source(&mut self) -> Result<IntSourceReg, IFACE::Error> {
         self.read_register()
     }
@@ -363,6 +451,10 @@ where
     ///
     /// Takes about 1.2 s: 50 samples at 100 Hz without and with self-test, plus settling
     /// time. The magnetic field must stay constant during the test.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn self_test<D>(&mut self, delay: &mut D) -> Result<SelfTest, SelfTestError<IFACE::Error>>
     where
         D: DelayNs,
@@ -380,6 +472,7 @@ where
         result
     }
 
+    /// Runs the self-test with the given configuration: measures without, then with self-test.
     fn run_self_test<D>(
         &mut self,
         (a, b, c): (CfgRegA, CfgRegB, CfgRegC),
@@ -409,7 +502,7 @@ where
         self.wait_for_data(delay)?;
         self.read_magnetic_field()?;
 
-        let mut sum = [0; 3];
+        let mut sum = [0_i32; 3];
         for _ in 0..SELF_TEST_SAMPLES {
             self.wait_for_data(delay)?;
             self_test::accumulate(&mut sum, self.read_magnetic_field()?);
@@ -418,6 +511,7 @@ where
         Ok(sum)
     }
 
+    /// Waits until a new sample is available, or fails with [`SelfTestError::Timeout`].
     fn wait_for_data<D>(&mut self, delay: &mut D) -> Result<(), SelfTestError<IFACE::Error>>
     where
         D: DelayNs,
@@ -434,16 +528,24 @@ where
     }
 
     /// Reads a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn read_register<R>(&mut self) -> Result<R, IFACE::Error>
     where
         R: Register,
     {
-        let mut buffer = [0];
+        let mut buffer = [0_u8];
         self.iface.read(*R::REGISTER_ADDRESS, &mut buffer)?;
         Ok(R::from_bits(buffer[0]))
     }
 
     /// Writes a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn write_register<R>(&mut self, register: R) -> Result<(), IFACE::Error>
     where
         R: WritableRegister,
@@ -455,6 +557,10 @@ where
     }
 
     /// Reads, modifies and writes back a single register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bus transfer fails.
     pub fn modify_register<R, F>(&mut self, f: F) -> Result<(), IFACE::Error>
     where
         R: WritableRegister,
@@ -466,13 +572,12 @@ where
 
     /// The `BLE` bit, read from the device if unknown.
     fn byte_order(&mut self) -> Result<bool, IFACE::Error> {
-        match self.swapped {
-            Some(swapped) => Ok(swapped),
-            None => {
-                let swapped = self.read_register::<CfgRegC>()?.ble();
-                self.swapped = Some(swapped);
-                Ok(swapped)
-            }
+        if let Some(swapped) = self.swapped {
+            Ok(swapped)
+        } else {
+            let swapped = self.read_register::<CfgRegC>()?.ble();
+            self.swapped = Some(swapped);
+            Ok(swapped)
         }
     }
 

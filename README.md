@@ -7,9 +7,9 @@
 
 | Crate                                    | Description                                                |
 |------------------------------------------|------------------------------------------------------------|
-| [`lis2mdl-registers`](lis2mdl-registers) | A typed map of the LIS2MDL's I²C/SPI registers.            |
-| [`lis2mdl`](lis2mdl)                     | An `embedded-hal` 1.0 I²C/SPI driver (blocking and async). |
-| [`lis2mdl-sim`](lis2mdl-sim)             | A behavioral model of the chip for tests and emulation.    |
+| [`lis2mdl-registers`](https://github.com/sunsided/lis2mdl/tree/main/lis2mdl-registers) | A typed map of the LIS2MDL's I²C/SPI registers.            |
+| [`lis2mdl`](https://github.com/sunsided/lis2mdl/tree/main/lis2mdl)                     | An `embedded-hal` 1.0 I²C/SPI driver (blocking and async). |
+| [`lis2mdl-sim`](https://github.com/sunsided/lis2mdl/tree/main/lis2mdl-sim)             | A behavioral model of the chip for tests and emulation.    |
 
 The register map follows the LIS2MDL datasheet (DS12144). ST's official driver,
 [`lis2mdl-rs`](https://crates.io/crates/lis2mdl-rs), served as a cross-check; no code was taken from it.
@@ -34,7 +34,7 @@ latest release version written without the tag's `v` (`@v0.2.1` fails to load):
 This works on [wokwi.com](https://wokwi.com), in the Wokwi VS Code extension and with
 `wokwi-cli`; nothing needs to be built.
 
-For a browser demo, [`examples/arduino-esp32c3`](examples/arduino-esp32c3/README.md) has an
+For a browser demo, [`examples/arduino-esp32c3`](https://github.com/sunsided/lis2mdl/blob/main/examples/arduino-esp32c3/README.md) has an
 Arduino sketch and `diagram.json` to paste into a new wokwi.com project.
 
 ### Run the example locally
@@ -46,8 +46,8 @@ Needs [`wokwi-cli`](https://docs.wokwi.com/wokwi-ci/cli-installation) and a
 task wokwi:test
 ```
 
-[`sim/wokwi-chip`](sim/wokwi-chip/README.md) describes building the chip and its pins;
-[`examples/esp32c3`](examples/esp32c3/README.md) the wiring and the scenario.
+[`sim/wokwi-chip`](https://github.com/sunsided/lis2mdl/blob/main/sim/wokwi-chip/README.md) describes building the chip and its pins;
+[`examples/esp32c3`](https://github.com/sunsided/lis2mdl/blob/main/examples/esp32c3/README.md) the wiring and the scenario.
 
 ## Code of Conduct
 
@@ -59,9 +59,9 @@ Copyright © 2026 Markus Mayer
 
 Triple licensed under your choice of either of:
 
-- European Union Public Licence, Version 1.2, ([LICENSE-EUPL](LICENSE-EUPL)
+- European Union Public Licence, Version 1.2, ([LICENSE-EUPL](https://github.com/sunsided/lis2mdl/blob/main/LICENSE-EUPL)
   or https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12)
-- Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+- Apache License, Version 2.0, ([LICENSE-APACHE](https://github.com/sunsided/lis2mdl/blob/main/LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
+- MIT license ([LICENSE-MIT](https://github.com/sunsided/lis2mdl/blob/main/LICENSE-MIT) or http://opensource.org/licenses/MIT)
 
 [cc]: https://contributor-covenant.org

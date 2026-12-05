@@ -57,18 +57,27 @@ impl SelfTest {
     /// Evaluates the sums of [`SELF_TEST_SAMPLES`] samples without and with self-test.
     pub(crate) fn from_sums(without: [i32; 3], with: [i32; 3]) -> Self {
         let n = f32::from(SELF_TEST_SAMPLES);
-        let difference = |axis: usize| {
-            let d = (with[axis] - without[axis]) as f32 / n * MILLIGAUSS_PER_LSB;
+        let difference = |(with, without): (i32, i32)| {
+            let d = lsb_to_f32(with.saturating_sub(without)) / n * MILLIGAUSS_PER_LSB;
             if d < 0.0 { -d } else { d }
         };
 
+        let mut difference_milligauss = [0.0_f32; 3];
+        for (out, pair) in difference_milligauss
+            .iter_mut()
+            .zip(with.into_iter().zip(without))
+        {
+            *out = difference(pair);
+        }
+
         Self {
-            difference_milligauss: [difference(0), difference(1), difference(2)],
+            difference_milligauss,
         }
     }
 
     /// Whether every axis is within [`SELF_TEST_MIN_MILLIGAUSS`] and
     /// [`SELF_TEST_MAX_MILLIGAUSS`].
+    #[must_use]
     pub fn passed(&self) -> bool {
         self.difference_milligauss
             .iter()
@@ -92,9 +101,19 @@ pub(crate) fn configuration(saved_c: CfgRegC) -> (CfgRegA, CfgRegB, CfgRegC) {
 
 /// Adds a sample to a running sum.
 pub(crate) fn accumulate(sum: &mut [i32; 3], sample: MagneticField) {
-    sum[0] += i32::from(sample.x);
-    sum[1] += i32::from(sample.y);
-    sum[2] += i32::from(sample.z);
+    for (sum, value) in sum.iter_mut().zip([sample.x, sample.y, sample.z]) {
+        *sum = sum.saturating_add(i32::from(value));
+    }
+}
+
+/// Converts a sum of samples to `f32`.
+#[expect(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    reason = "a sum of 50 `i16` samples stays below 2^24, which `f32` holds exactly"
+)]
+const fn lsb_to_f32(sum: i32) -> f32 {
+    sum as f32
 }
 
 #[cfg(test)]
@@ -104,10 +123,10 @@ mod tests {
     #[test]
     fn evaluation() {
         let n = i32::from(SELF_TEST_SAMPLES);
-        let result = SelfTest::from_sums([0, 0, 0], [100 * n, -100 * n, 9 * n]);
-        assert_eq!(result.difference_milligauss, [150.0, 150.0, 13.5]);
+        let result = SelfTest::from_sums([0_i32; 3], [100_i32 * n, -100_i32 * n, 9_i32 * n]);
+        assert_eq!(result.difference_milligauss, [150.0_f32, 150.0, 13.5]);
         assert!(!result.passed());
-        let result = SelfTest::from_sums([0, 0, 0], [10 * n, 10 * n, 10 * n]);
+        let result = SelfTest::from_sums([0_i32; 3], [10_i32 * n; 3]);
         assert!(result.passed());
     }
 }

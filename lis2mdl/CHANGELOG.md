@@ -5,6 +5,12 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Hardened the code to the shared lint profile (pedantic clippy plus the safety-critical
+  restriction lints). `# Errors` sections and `#[must_use]` attributes are added to the public
+  functions. The behavior does not change.
+
 ## [0.2.2] - 2026-11-15
 
 [0.2.2]: https://github.com/sunsided/lis2mdl/releases/tag/v0.2.2
