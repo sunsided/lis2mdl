@@ -6,7 +6,10 @@ use bitfield_struct::bitfield;
 /// Register addresses.
 ///
 /// See also [`DEFAULT_DEVICE_ADDRESS`](crate::DEFAULT_DEVICE_ADDRESS).
-#[allow(non_camel_case_types)]
+#[expect(
+    non_camel_case_types,
+    reason = "the variants carry the register names of the datasheet"
+)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
@@ -61,6 +64,11 @@ pub enum RegisterAddress {
 
 impl RegisterAddress {
     /// Returns the address of a register.
+    #[must_use]
+    #[expect(
+        clippy::as_conversions,
+        reason = "the enum is `repr(u8)` and fieldless, so the cast is lossless"
+    )]
     pub const fn addr(&self) -> u8 {
         *self as u8
     }
@@ -72,18 +80,74 @@ impl From<RegisterAddress> for u8 {
     }
 }
 
+/// Adds the accessors of a byte register: `with_value` and `set_value` only if it is writable.
+macro_rules! byte_register_setters {
+    (RW, $type:ident) => {
+        impl $type {
+            /// Returns the register with the given value.
+            #[must_use]
+            pub const fn with_value(self, value: u8) -> Self {
+                Self(value)
+            }
+
+            /// Sets the register value.
+            pub const fn set_value(&mut self, value: u8) {
+                self.0 = value;
+            }
+        }
+    };
+    (RO, $type:ident) => {};
+}
+
 /// Declares a register that holds one byte of a multi-byte value.
 macro_rules! byte_register {
     ($(#[$meta:meta])* $type:ident, $addr:expr, $access:ident, $macro:ident) => {
         $(#[$meta])*
-        #[bitfield(u8, defmt = cfg(feature = "defmt"))]
-        #[derive(PartialEq, Eq)]
-        pub struct $type {
-            /// The register value.
-            #[bits(8, access = $access)]
-            pub value: u8,
+        #[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
+        #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+        pub struct $type(u8);
+
+        impl $type {
+            /// Returns the register with the power-on value `0`.
+            #[must_use]
+            pub const fn new() -> Self {
+                Self(0)
+            }
+
+            /// Returns the register value.
+            #[must_use]
+            pub const fn value(&self) -> u8 {
+                self.0
+            }
+
+            /// Returns the register value as bits.
+            #[must_use]
+            pub const fn into_bits(self) -> u8 {
+                self.0
+            }
+
+            /// Returns the register for the given bits.
+            #[must_use]
+            pub const fn from_bits(bits: u8) -> Self {
+                Self(bits)
+            }
         }
 
+        impl From<u8> for $type {
+            #[inline]
+            fn from(value: u8) -> Self {
+                Self(value)
+            }
+        }
+
+        impl From<$type> for u8 {
+            #[inline]
+            fn from(value: $type) -> Self {
+                value.0
+            }
+        }
+
+        byte_register_setters!($access, $type);
         $macro!($type, $addr);
     };
 }
@@ -93,27 +157,45 @@ byte_register!(
     ///
     /// The offsets are 16-bit two's complement values at 1.5 mG/LSB. The device subtracts them
     /// from the measured values before writing the output registers.
-    OffsetXL, RegisterAddress::OFFSET_X_REG_L, RW, writable_register
+    OffsetXL,
+    RegisterAddress::OFFSET_X_REG_L,
+    RW,
+    writable_register
 );
 byte_register!(
     /// [`OFFSET_X_REG_H`](RegisterAddress::OFFSET_X_REG_H) (46h): hard-iron offset for X, high byte.
-    OffsetXH, RegisterAddress::OFFSET_X_REG_H, RW, writable_register
+    OffsetXH,
+    RegisterAddress::OFFSET_X_REG_H,
+    RW,
+    writable_register
 );
 byte_register!(
     /// [`OFFSET_Y_REG_L`](RegisterAddress::OFFSET_Y_REG_L) (47h): hard-iron offset for Y, low byte.
-    OffsetYL, RegisterAddress::OFFSET_Y_REG_L, RW, writable_register
+    OffsetYL,
+    RegisterAddress::OFFSET_Y_REG_L,
+    RW,
+    writable_register
 );
 byte_register!(
     /// [`OFFSET_Y_REG_H`](RegisterAddress::OFFSET_Y_REG_H) (48h): hard-iron offset for Y, high byte.
-    OffsetYH, RegisterAddress::OFFSET_Y_REG_H, RW, writable_register
+    OffsetYH,
+    RegisterAddress::OFFSET_Y_REG_H,
+    RW,
+    writable_register
 );
 byte_register!(
     /// [`OFFSET_Z_REG_L`](RegisterAddress::OFFSET_Z_REG_L) (49h): hard-iron offset for Z, low byte.
-    OffsetZL, RegisterAddress::OFFSET_Z_REG_L, RW, writable_register
+    OffsetZL,
+    RegisterAddress::OFFSET_Z_REG_L,
+    RW,
+    writable_register
 );
 byte_register!(
     /// [`OFFSET_Z_REG_H`](RegisterAddress::OFFSET_Z_REG_H) (4Ah): hard-iron offset for Z, high byte.
-    OffsetZH, RegisterAddress::OFFSET_Z_REG_H, RW, writable_register
+    OffsetZH,
+    RegisterAddress::OFFSET_Z_REG_H,
+    RW,
+    writable_register
 );
 
 /// [`WHO_AM_I`](RegisterAddress::WHO_AM_I) (4Fh)
@@ -321,11 +403,17 @@ byte_register!(
     ///
     /// The threshold is an unsigned 16-bit value at 1.5 mG/LSB. It applies to all axes as an
     /// absolute value: crossings are detected on both the positive and the negative side.
-    IntThsL, RegisterAddress::INT_THS_L_REG, RW, writable_register
+    IntThsL,
+    RegisterAddress::INT_THS_L_REG,
+    RW,
+    writable_register
 );
 byte_register!(
     /// [`INT_THS_H_REG`](RegisterAddress::INT_THS_H_REG) (66h): interrupt threshold, high byte.
-    IntThsH, RegisterAddress::INT_THS_H_REG, RW, writable_register
+    IntThsH,
+    RegisterAddress::INT_THS_H_REG,
+    RW,
+    writable_register
 );
 
 /// [`STATUS_REG`](RegisterAddress::STATUS_REG) (67h): data status.
@@ -371,37 +459,61 @@ byte_register!(
     /// [`OUTX_L_REG`](RegisterAddress::OUTX_L_REG) (68h): X output, low byte.
     ///
     /// The outputs are 16-bit two's complement values at 1.5 mG/LSB.
-    OutXL, RegisterAddress::OUTX_L_REG, RO, readable_register
+    OutXL,
+    RegisterAddress::OUTX_L_REG,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`OUTX_H_REG`](RegisterAddress::OUTX_H_REG) (69h): X output, high byte.
-    OutXH, RegisterAddress::OUTX_H_REG, RO, readable_register
+    OutXH,
+    RegisterAddress::OUTX_H_REG,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`OUTY_L_REG`](RegisterAddress::OUTY_L_REG) (6Ah): Y output, low byte.
-    OutYL, RegisterAddress::OUTY_L_REG, RO, readable_register
+    OutYL,
+    RegisterAddress::OUTY_L_REG,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`OUTY_H_REG`](RegisterAddress::OUTY_H_REG) (6Bh): Y output, high byte.
-    OutYH, RegisterAddress::OUTY_H_REG, RO, readable_register
+    OutYH,
+    RegisterAddress::OUTY_H_REG,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`OUTZ_L_REG`](RegisterAddress::OUTZ_L_REG) (6Ch): Z output, low byte.
-    OutZL, RegisterAddress::OUTZ_L_REG, RO, readable_register
+    OutZL,
+    RegisterAddress::OUTZ_L_REG,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`OUTZ_H_REG`](RegisterAddress::OUTZ_H_REG) (6Dh): Z output, high byte.
-    OutZH, RegisterAddress::OUTZ_H_REG, RO, readable_register
+    OutZH,
+    RegisterAddress::OUTZ_H_REG,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`TEMP_OUT_L_REG`](RegisterAddress::TEMP_OUT_L_REG) (6Eh): temperature, low byte.
     ///
     /// The temperature is a 16-bit two's complement value at 8 LSB/°C, reading `0` at 25 °C.
-    TempOutL, RegisterAddress::TEMP_OUT_L_REG, RO, readable_register
+    TempOutL,
+    RegisterAddress::TEMP_OUT_L_REG,
+    RO,
+    readable_register
 );
 byte_register!(
     /// [`TEMP_OUT_H_REG`](RegisterAddress::TEMP_OUT_H_REG) (6Fh): temperature, high byte.
-    TempOutH, RegisterAddress::TEMP_OUT_H_REG, RO, readable_register
+    TempOutH,
+    RegisterAddress::TEMP_OUT_H_REG,
+    RO,
+    readable_register
 );
 
 #[cfg(test)]

@@ -24,6 +24,7 @@ impl MagneticField {
     pub const LEN: usize = 6;
 
     /// Creates a vector from raw components.
+    #[must_use]
     pub const fn new(x: i16, y: i16, z: i16) -> Self {
         Self { x, y, z }
     }
@@ -31,8 +32,14 @@ impl MagneticField {
     /// Creates a vector from components in milligauss, rounding to the nearest LSB.
     ///
     /// Values out of range saturate.
+    #[must_use]
     pub fn from_milligauss(x: f32, y: f32, z: f32) -> Self {
-        // `as` saturates on overflow; rounding without `std` via an offset of ±0.5.
+        // Rounding without `std` via an offset of ±0.5.
+        #[expect(
+            clippy::as_conversions,
+            clippy::cast_possible_truncation,
+            reason = "a float-to-integer `as` saturates and maps NaN to 0, as documented"
+        )]
         let lsb = |v: f32| {
             let v = v / MILLIGAUSS_PER_LSB;
             (if v < 0.0 { v - 0.5 } else { v + 0.5 }) as i16
@@ -42,6 +49,7 @@ impl MagneticField {
     }
 
     /// Decodes registers `X_L` through `Z_H` with the low byte first (`BLE = 0`).
+    #[must_use]
     pub const fn from_le_bytes(bytes: &[u8; Self::LEN]) -> Self {
         Self {
             x: i16::from_le_bytes([bytes[0], bytes[1]]),
@@ -51,6 +59,7 @@ impl MagneticField {
     }
 
     /// Decodes registers `X_L` through `Z_H` with swapped bytes (`BLE = 1`).
+    #[must_use]
     pub const fn from_be_bytes(bytes: &[u8; Self::LEN]) -> Self {
         Self {
             x: i16::from_be_bytes([bytes[0], bytes[1]]),
@@ -60,15 +69,16 @@ impl MagneticField {
     }
 
     /// Decodes the output registers in the byte order selected by `swapped` (`BLE`).
-    pub(crate) const fn from_output(bytes: &[u8; Self::LEN], swapped: bool) -> Self {
+    pub(crate) const fn from_output(bytes: [u8; Self::LEN], swapped: bool) -> Self {
         if swapped {
-            Self::from_be_bytes(bytes)
+            Self::from_be_bytes(&bytes)
         } else {
-            Self::from_le_bytes(bytes)
+            Self::from_le_bytes(&bytes)
         }
     }
 
     /// Encodes the vector for registers `X_L` through `Z_H` with the low byte first.
+    #[must_use]
     pub const fn to_le_bytes(&self) -> [u8; Self::LEN] {
         let [x0, x1] = self.x.to_le_bytes();
         let [y0, y1] = self.y.to_le_bytes();
@@ -77,11 +87,13 @@ impl MagneticField {
     }
 
     /// The components in milligauss.
+    #[must_use]
     pub fn milligauss(&self) -> [f32; 3] {
         [self.x, self.y, self.z].map(|v| f32::from(v) * MILLIGAUSS_PER_LSB)
     }
 
     /// The components in microtesla (1 µT = 10 mG).
+    #[must_use]
     pub fn microtesla(&self) -> [f32; 3] {
         self.milligauss().map(|v| v / 10.0)
     }
@@ -104,6 +116,7 @@ impl Temperature {
 
     /// Decodes registers `TEMP_OUT_L_REG` and `TEMP_OUT_H_REG` with the low byte first
     /// (`BLE = 0`).
+    #[must_use]
     pub const fn from_le_bytes(bytes: &[u8; Self::LEN]) -> Self {
         Self {
             raw: i16::from_le_bytes(*bytes),
@@ -111,6 +124,7 @@ impl Temperature {
     }
 
     /// Decodes registers `TEMP_OUT_L_REG` and `TEMP_OUT_H_REG` with swapped bytes (`BLE = 1`).
+    #[must_use]
     pub const fn from_be_bytes(bytes: &[u8; Self::LEN]) -> Self {
         Self {
             raw: i16::from_be_bytes(*bytes),
@@ -118,15 +132,16 @@ impl Temperature {
     }
 
     /// Decodes the registers in the byte order selected by `swapped` (`BLE`).
-    pub(crate) const fn from_output(bytes: &[u8; Self::LEN], swapped: bool) -> Self {
+    pub(crate) const fn from_output(bytes: [u8; Self::LEN], swapped: bool) -> Self {
         if swapped {
-            Self::from_be_bytes(bytes)
+            Self::from_be_bytes(&bytes)
         } else {
-            Self::from_le_bytes(bytes)
+            Self::from_le_bytes(&bytes)
         }
     }
 
     /// The temperature in °C.
+    #[must_use]
     pub fn celsius(&self) -> f32 {
         f32::from(self.raw) / TEMPERATURE_LSB_PER_CELSIUS + TEMPERATURE_OFFSET_CELSIUS
     }

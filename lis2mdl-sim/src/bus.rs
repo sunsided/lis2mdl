@@ -144,7 +144,7 @@ mod tests {
         let mut delay = FakeDelay::new(&model);
 
         // 10 ms in steps of 999 ns plus one short step: no time may get lost.
-        for _ in 0..10_010 {
+        for _ in 0_u32..10_010 {
             delay.delay_ns(999);
         }
         delay.delay_ns(10);

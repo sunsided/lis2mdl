@@ -84,7 +84,9 @@ const WRITABLE: &[Reg] = &[
 /// A behavioral model of the LIS2MDL.
 #[derive(Debug, Clone)]
 pub struct Lis2mdlModel {
+    /// The register file, indexed by the 8-bit register address.
     regs: [u8; 256],
+    /// The register address of the next data byte.
     pointer: u8,
     /// `true` until the first byte of a write transaction set the register pointer.
     expect_pointer: bool,
@@ -97,6 +99,7 @@ pub struct Lis2mdlModel {
     /// Converts the nanoseconds of [`fake_bus::Clock`] to the whole microseconds of
     /// [`Self::tick`].
     ticks: fake_bus::Micros,
+    /// The phase of the current SPI transfer.
     spi: SpiState,
 }
 
@@ -108,6 +111,7 @@ impl Default for Lis2mdlModel {
 
 impl Lis2mdlModel {
     /// Creates a model freshly out of power-on reset, in idle mode.
+    #[must_use]
     pub fn new() -> Self {
         let mut model = Self {
             regs: [0; 256],
@@ -147,16 +151,19 @@ impl Lis2mdlModel {
     }
 
     /// The 7-bit I²C address of the model. The LIS2MDL address is fixed.
+    #[must_use]
     pub fn address(&self) -> u8 {
         DEFAULT_DEVICE_ADDRESS
     }
 
     /// Reads a register directly, bypassing the bus.
+    #[must_use]
     pub fn register(&self, reg: Reg) -> u8 {
-        self.regs[usize::from(reg.addr())]
+        self.byte(reg.addr())
     }
 
     /// The current operating mode.
+    #[must_use]
     pub fn mode(&self) -> Mode {
         self.cfg_a().md()
     }
@@ -178,6 +185,7 @@ impl Lis2mdlModel {
     /// With [`CfgRegC::int_on_pin`], the pin follows [`IntSourceReg::int`]. Otherwise, with
     /// [`CfgRegC::drdy_on_pin`], it is high while new data is available. Otherwise, and in
     /// 4-wire SPI mode, it is low.
+    #[must_use]
     pub fn int_pin(&self) -> bool {
         let cfg = CfgRegC::from(self.register(Reg::CFG_REG_C));
         if cfg.four_wire_spi() {
@@ -198,36 +206,62 @@ impl Lis2mdlModel {
             return;
         }
 
-        let period_us = 1_000_000 / u32::from(self.cfg_a().odr().hz());
+        // The output data rate is never 0 Hz, so the division cannot fail.
+        let period_us = 1_000_000_u32
+            .checked_div(u32::from(self.cfg_a().odr().hz()))
+            .unwrap_or(u32::MAX);
         self.elapsed_us = self.elapsed_us.saturating_add(us);
         while self.elapsed_us >= period_us {
-            self.elapsed_us -= period_us;
+            self.elapsed_us = self.elapsed_us.saturating_sub(period_us);
             self.sample();
         }
     }
 
+    /// Returns the register at `addr` from the register file.
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "the register file has 256 bytes, so every `u8` address is in bounds"
+    )]
+    fn byte(&self, addr: u8) -> u8 {
+        self.regs[usize::from(addr)]
+    }
+
+    /// Returns the register at `addr` in the register file for writing.
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "the register file has 256 bytes, so every `u8` address is in bounds"
+    )]
+    fn byte_mut(&mut self, addr: u8) -> &mut u8 {
+        &mut self.regs[usize::from(addr)]
+    }
+
+    /// Returns `CFG_REG_A`.
     fn cfg_a(&self) -> CfgRegA {
         CfgRegA::from(self.register(Reg::CFG_REG_A))
     }
 
+    /// Writes a register in the register file, bypassing the side effects of a bus write.
     fn set(&mut self, reg: Reg, value: u8) {
-        self.regs[usize::from(reg.addr())] = value;
+        *self.byte_mut(reg.addr()) = value;
     }
 
+    /// Reads a little-endian 16-bit value from the registers `low` and `low + 1`.
     fn get_i16(&self, low: Reg) -> i16 {
-        let addr = usize::from(low.addr());
-        i16::from_le_bytes([self.regs[addr], self.regs[addr + 1]])
+        let addr = low.addr();
+        i16::from_le_bytes([self.byte(addr), self.byte(addr.wrapping_add(1))])
     }
 
+    /// Writes a 16-bit value to the registers `low` and `low + 1`, swapped if `swap` is set.
     fn set_i16(&mut self, low: Reg, value: i16, swap: bool) {
-        let addr = usize::from(low.addr());
-        let bytes = if swap {
+        let addr = low.addr();
+        let [first, second] = if swap {
             value.to_be_bytes()
         } else {
             value.to_le_bytes()
         };
 
-        self.regs[addr..addr + 2].copy_from_slice(&bytes);
+        *self.byte_mut(addr) = first;
+        *self.byte_mut(addr.wrapping_add(1)) = second;
     }
 
     /// Takes one measurement: output = field (+ self-test) - hard-iron offset.
@@ -245,12 +279,11 @@ impl Lis2mdlModel {
             Reg::OFFSET_Z_REG_L,
         ];
         let outputs = [Reg::OUTX_L_REG, Reg::OUTY_L_REG, Reg::OUTZ_L_REG];
-        let mut raw = [0; 3];
-        let mut corrected = [0; 3];
-        for axis in 0..3 {
-            raw[axis] = self.field[axis].saturating_add(self_test);
-            corrected[axis] = raw[axis].saturating_sub(self.get_i16(offsets[axis]));
-            self.set_i16(outputs[axis], corrected[axis], cfg_c.ble());
+        let raw = self.field.map(|field| field.saturating_add(self_test));
+        let mut corrected = raw;
+        for ((value, &offset), &output) in corrected.iter_mut().zip(&offsets).zip(&outputs) {
+            *value = value.saturating_sub(self.get_i16(offset));
+            self.set_i16(output, *value, cfg_c.ble());
         }
 
         self.set_i16(Reg::TEMP_OUT_L_REG, self.temperature, cfg_c.ble());
@@ -277,18 +310,24 @@ impl Lis2mdlModel {
             return;
         }
 
-        let threshold = i32::from(self.get_i16(Reg::INT_THS_L_REG) as u16);
-        let enabled = [ctrl.xien(), ctrl.yien(), ctrl.zien()];
-        // Positive flags in bits 7..5 (X, Y, Z), negative flags in bits 4..2.
-        let mut flags = 0u8;
-        for axis in 0..3 {
-            let value = i32::from(data[axis]);
-            if enabled[axis] && value > threshold {
-                flags |= 0x80 >> axis;
+        let threshold = i32::from(u16::from_le_bytes(
+            self.get_i16(Reg::INT_THS_L_REG).to_le_bytes(),
+        ));
+        // Per axis (X, Y, Z): enable bit, positive flag in bits 7..5, negative flag in bits 4..2.
+        let axes = [
+            (ctrl.xien(), 0x80_u8, 0x10_u8),
+            (ctrl.yien(), 0x40, 0x08),
+            (ctrl.zien(), 0x20, 0x04),
+        ];
+        let mut flags = 0_u8;
+        for (&value, (enabled, positive, negative)) in data.iter().zip(axes) {
+            let value = i32::from(value);
+            if enabled && value > threshold {
+                flags |= positive;
             }
 
-            if enabled[axis] && value < -threshold {
-                flags |= 0x10 >> axis;
+            if enabled && value < threshold.saturating_neg() {
+                flags |= negative;
             }
         }
 
@@ -301,6 +340,7 @@ impl Lis2mdlModel {
         self.set(Reg::INT_SOURCE_REG, value);
     }
 
+    /// Writes a register over the bus, with the side effects of the register.
     fn write_register(&mut self, reg: Reg, value: u8) {
         match reg {
             Reg::CFG_REG_A => {
@@ -334,6 +374,7 @@ impl Lis2mdlModel {
     /// [`IntSourceReg`] as read from the bus, with the polarity of the `INT` bit applied.
     ///
     /// Internally, the register holds the `INT` bit as "interrupt active".
+    #[must_use]
     pub fn int_source(&self) -> IntSourceReg {
         let ctrl = IntCtrlReg::from(self.register(Reg::INT_CRTL_REG));
         let src = IntSourceReg::from(self.register(Reg::INT_SOURCE_REG));
@@ -344,7 +385,7 @@ impl Lis2mdlModel {
     /// Reads the byte at the register pointer and advances the pointer.
     fn read_data(&mut self) -> u8 {
         let addr = self.pointer;
-        let mut value = self.regs[usize::from(addr)];
+        let mut value = self.byte(addr);
         self.pointer = self.pointer.wrapping_add(1);
         if addr == Reg::OUTZ_H_REG.addr() {
             self.set(Reg::STATUS_REG, 0);

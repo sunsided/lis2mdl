@@ -17,11 +17,17 @@ pub enum Mode {
 
 impl Mode {
     /// Converts the value into its register representation.
+    #[must_use]
+    #[expect(
+        clippy::as_conversions,
+        reason = "the enum is `repr(u8)` and fieldless, so the cast is lossless"
+    )]
     pub const fn into_bits(self) -> u8 {
         self as u8
     }
 
     /// Converts the two lowest bits of a register value into a mode.
+    #[must_use]
     pub const fn from_bits(value: u8) -> Self {
         match value & 0b11 {
             0b00 => Self::Continuous,
@@ -48,11 +54,17 @@ pub enum OutputDataRate {
 
 impl OutputDataRate {
     /// Converts the value into its register representation.
+    #[must_use]
+    #[expect(
+        clippy::as_conversions,
+        reason = "the enum is `repr(u8)` and fieldless, so the cast is lossless"
+    )]
     pub const fn into_bits(self) -> u8 {
         self as u8
     }
 
     /// Converts the two lowest bits of a register value into an output data rate.
+    #[must_use]
     pub const fn from_bits(value: u8) -> Self {
         match value & 0b11 {
             0b00 => Self::Hz10,
@@ -63,6 +75,7 @@ impl OutputDataRate {
     }
 
     /// Returns the output data rate in Hz.
+    #[must_use]
     pub const fn hz(self) -> u8 {
         match self {
             Self::Hz10 => 10,

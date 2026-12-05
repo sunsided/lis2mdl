@@ -1,6 +1,6 @@
 # LIS2MDL Wokwi custom chip
 
-Wraps the [`lis2mdl-sim`](../../lis2mdl-sim) behavioral model into a
+Wraps the [`lis2mdl-sim`](https://github.com/sunsided/lis2mdl/tree/main/lis2mdl-sim) behavioral model into a
 [Wokwi custom chip](https://docs.wokwi.com/chips-api/getting-started).
 
 ```sh
