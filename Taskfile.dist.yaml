@@ -224,6 +224,9 @@ tasks:
       - cmd: cargo llvm-cov --workspace --all-features --lcov --output-path lcov.info {{.CLI_ARGS}}
         if: '[ "{{.NEXTEST}}" = "no" ]'
 
+  # coverage (only adds the Codecov upload to `task test`), semver (PR-only; fails by design
+  # until a breaking release bumps the version) and the Wokwi simulation (needs the wokwi
+  # environment's token; `task examples` lints its sources) stay CI-only; run them by hand.
   ci:
     desc: Run the CI checks locally (mirrors .github/workflows/ci.yml)
     cmds:

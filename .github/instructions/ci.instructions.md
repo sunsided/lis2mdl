@@ -9,7 +9,8 @@ summary: Keep task ci, ci.yml and the hooks in sync. Pin each action and use lea
 - The `ci` task in `Taskfile.dist.yaml` mirrors the jobs in `.github/workflows/ci.yml`. If
   a change adds, removes or renames a CI job, or changes its flags, make the same change to
   `task ci` and to the task that it calls. Apply this rule in the other direction too. Flag
-  each difference in review.
+  each difference in review. Only the coverage, semver and Wokwi simulation jobs stay
+  CI-only; the comment above the `ci` task says why.
 - Local hooks in `.pre-commit-config.yaml` call Taskfile tasks. The hooks must not contain
   copies of the commands.
 - Pin each `uses:` to a full 40-character commit SHA, with a `# vX.Y.Z` comment. An action
