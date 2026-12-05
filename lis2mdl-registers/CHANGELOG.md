@@ -5,6 +5,8 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/sunsided/lis2mdl/compare/lis2mdl-registers-v0.2.2...lis2mdl-registers-v0.3.0) - 2026-12-05
+
 ### Changed
 
 - [**breaking**] The byte registers (`OffsetXL`, `OffsetXH`, ..., `TempOutH`) are plain
